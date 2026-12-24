@@ -1,10 +1,8 @@
 import base64
 import csv
 import json
-import sqlite3
 import sys
 import uuid
-from contextlib import closing
 from io import BytesIO
 from itertools import zip_longest
 from pathlib import Path
@@ -23,7 +21,6 @@ from tv5 import SimilaritySearch, fit_mfcc_scaler
 from ui.analysis import analyze, original
 
 root = Path(__file__).resolve().parent
-db = root / "storage" / "uploads.sqlite"
 labels = "air_conditioner car_horn children_playing chirping_birds dog_bark drilling engine_idling footsteps gun_shot helicopter jackhammer rain sea_waves siren street_music".split()
 names = "Điều hòa|Còi xe|Trẻ em vui chơi|Chim hót|Tiếng chó sủa|Máy khoan|Động cơ|Bước chân|Tiếng súng|Trực thăng|Búa khoan|Mưa rơi|Sóng biển|Còi báo động|Nhạc đường phố".split("|")
 order = [4, 11, 12, 1, 3, 7, 9, 2, 0, 5, 8, 6, 10, 13, 14]
@@ -45,24 +42,36 @@ def library():
     return [clip for batch in mixed for clip in batch if clip]
 
 
-def sql(query, params=()):
-    db.parent.mkdir(exist_ok=True)
-    with closing(sqlite3.connect(db)) as conn, conn:
-        conn.execute("CREATE TABLE IF NOT EXISTS clips (id TEXT PRIMARY KEY, name TEXT, tag INTEGER, sec REAL, dph BLOB)")
-        conn.execute("CREATE TABLE IF NOT EXISTS sources (id TEXT PRIMARY KEY REFERENCES clips(id) ON DELETE CASCADE, info TEXT)")
-        conn.execute("PRAGMA foreign_keys = ON")
-        return conn.execute(query, params).fetchall()
+def save_info(clip):
+    path = root / "dataset" / (clip["id"] + ".json")
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(clip, ensure_ascii=False), encoding="utf-8")
+    temp.replace(path)
 
 
 def catalog():
-    extra = sql("SELECT id,name,tag,sec FROM clips ORDER BY rowid DESC")
-    return [dict(id=k, name=n, tag=t, sec=s, source="Tải lên") for k,n,t,s in extra] + library()
+    extra = []
+    for path in (root / "dataset/uploads").glob("*.json"):
+        try:
+            info = json.loads(path.read_text(encoding="utf-8"))
+            key = "uploads/" + path.stem
+            if not (root / "compressed" / (key + ".dph")).is_file():
+                continue
+            extra.append(dict(id=key, name=info["name"], tag=info["tag"],
+                              sec=info["sec"], source="Tải lên", created=info["created"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return sorted(extra, key=lambda c: c["created"], reverse=True) + library()
 
 
 def read_clip(clip):
-    if clip["source"] == "Tải lên":
-        return sql("SELECT dph FROM clips WHERE id=?", (clip["id"],))[0][0]
     return (root / "compressed" / (clip["id"] + ".dph")).read_bytes()
+
+
+def remove_upload(key):
+    for folder, ext in [("dataset", ".json"), ("dataset", ".wav"), ("dataset", ".dph"),
+                        ("compressed", ".dph"), ("features/mfcc", ".npy")]:
+        (root / folder / (key + ext)).unlink(missing_ok=True)
 
 
 def upload(req):
@@ -80,21 +89,26 @@ def upload(req):
     name = req["name"].strip()[:80]
     if not name or not 0 <= tag < len(labels):
         raise ValueError("Kiểm tra tên và loại âm thanh")
-    key = uuid.uuid4().hex
-    sql("INSERT INTO clips VALUES(?,?,?,?,?)", (key, name, tag, len(q)/16000, data))
-    if not raw.startswith(b"DPH1"):
-        sql("INSERT INTO sources VALUES(?,?)", (key, json.dumps(original(BytesIO(raw)))))
+    key = "uploads/" + uuid.uuid4().hex
+    for folder in ("dataset", "compressed", "features/mfcc"):
+        (root / folder / "uploads").mkdir(parents=True, exist_ok=True)
+    ext = ".dph" if raw.startswith(b"DPH1") else ".wav"
+    path = root / "dataset" / (key + ext)
+    try:
+        path.write_bytes(raw)
+        (root / "compressed" / (key + ".dph")).write_bytes(data)
+        np.save(root / "features/mfcc" / (key + ".npy"), extract_mfcc(q))
+        save_info(dict(id=key, name=name, tag=tag, sec=len(q)/16000, created=path.stat().st_mtime))
+    except Exception:
+        remove_upload(key)
+        raise
     return key
 
 
 def analyze_clip(clip):
     key = clip["id"]
-    if clip["source"] == "Tải lên":
-        info = sql("SELECT info FROM sources WHERE id=?", (key,))
-        source = json.loads(info[0][0]) if info else None
-    else:
-        path = root / "dataset" / (key + ".wav")
-        source = original(path) if path.exists() else None
+    path = root / "dataset" / (key + ".wav")
+    source = original(path) if path.exists() else None
     return analyze(codec.decode(read_clip(clip)), source)
 
 
@@ -105,7 +119,10 @@ def features():
 
 @st.cache_data(max_entries=32)
 def custom_features(key):
-    return extract_mfcc(codec.decode(sql("SELECT dph FROM clips WHERE id=?", (key,))[0][0]))
+    path = root / "features/mfcc" / (key + ".npy")
+    if not path.exists():
+        np.save(path, extract_mfcc(codec.decode(read_clip({"id": key}))))
+    return np.load(path)
 
 
 def search(clips, key, req):
@@ -119,8 +136,13 @@ def search(clips, key, req):
     idx.rebuild()
     engine = SimilaritySearch(idx, matrices.__getitem__, *fit_mfcc_scaler(list(matrices.values())))
     result = engine.search(query, mean_vector(query), top_k=int(req["k"]), top_l=int(req["l"]), method=req["method"])
-    return dict(matches=[dict(id=c.audio_id, distance=c.distance) for c in result.candidates],
-                ms=result.stats.total_ms, calls=result.stats.dtw_calls)
+    lookup = {clip["id"]: clip for clip in clips}
+    matches = []
+    for item in result.candidates:
+        samples = codec.decode(read_clip(lookup[item.audio_id]))
+        wav = base64.b64encode(wav_bytes(samples)).decode()
+        matches.append(dict(id=item.audio_id, distance=item.distance, wav=wav))
+    return dict(matches=matches, ms=result.stats.total_ms, calls=result.stats.dtw_calls)
 
 
 def sound(clip):
@@ -136,14 +158,6 @@ def sound(clip):
                 dph=base64.b64encode(data).decode(), n=len(samples), size=len(data),
                 mode=data[5], first=first, diffs=list(diffs[:10]), symbols=len(freq), bits=count,
                 table=table, exact=restored==samples)
-
-
-@st.cache_data
-def report():
-    r = rows("results/compression.csv")
-    return dict(raw=sum(int(x["mode0_bytes"]) for x in r), size=sum(int(x["codec_bytes"]) for x in r),
-                count=len(r), compressed=sum(int(x["mode"]) for x in r),
-                search=rows("results/tv5_search_benchmark.csv"), tree=rows("results/kdtree_benchmark.csv"))
 
 
 st.set_page_config(page_title="Âm Sắc · Thư viện âm thanh", layout="wide", initial_sidebar_state="collapsed")
@@ -172,14 +186,17 @@ if req:
             key = upload(req)
             clips = catalog()
         if action in ("delete", "rename"):
+            clip = next((c for c in clips if c["id"] == key and c["source"] == "Tải lên"), None)
+            if clip is None:
+                raise ValueError("Chỉ có thể sửa hoặc xóa bản tải lên")
             if action == "delete":
-                sql("DELETE FROM clips WHERE id=?", (key,))
+                remove_upload(key)
                 key = library()[1]["id"]
             else:
                 name = req["name"].strip()[:80]
                 if not name:
                     raise ValueError("Cần nhập tên bản ghi")
-                sql("UPDATE clips SET name=? WHERE id=?", (name, key))
+                save_info(dict(clip, name=name))
             clips = catalog()
         selected = next(c for c in clips if c["id"] == key)
         if key != state.track["id"]:
@@ -198,5 +215,5 @@ def receive():
     state.request = state.studio["action"]
 
 
-studio(key="studio", data=dict(clips=clips, track=state.track, names=names, report=report(),
+studio(key="studio", data=dict(clips=clips, track=state.track, names=names,
        response=response, token=req.get("token") if req else None), on_action_change=receive)

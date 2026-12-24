@@ -13,10 +13,9 @@ Mở http://127.0.0.1:8501 trên máy chạy ứng dụng. Cấu hình trong .st
 ## Sử dụng
 
 - **Thư viện** đọc dataset/metadata.csv và phát WAV giải mã từ compressed. Nhập tên không dấu hoặc mã tệp để lọc. Chọn tên để xem, nhấn nút phát để nghe, nhấn vào sóng âm để tua.
-- **Tải tệp lên** nhận WAV PCM hoặc DPH tối đa 5 giây và 16 MB. Chọn loại âm thanh để gán ảnh bìa và danh mục. Bản ghi mới được lưu dưới dạng DPH trong storage/uploads.sqlite. Menu ba chấm cho phép tải xuống, đổi tên hoặc xóa bản tải lên. 450 bản ghi gốc được giữ nguyên.
-- **Tìm tương tự** dùng chuỗi MFCC đầy đủ, loại mã của truy vấn khỏi kho, chuẩn hóa theo các bản còn lại. K là số kết quả. L là số ứng viên được chuyển sang DTW sau khi lọc bằng Euclid hoặc cây k-d. Full-DTW duyệt toàn kho nên có thể mất vài phút. Bấm tên kết quả để chọn làm truy vấn tiếp theo.
+- **Tải tệp lên** nhận WAV PCM hoặc DPH tối đa 5 giây và 16 MB. Chọn loại âm thanh để gán ảnh bìa và danh mục. Ứng dụng giữ nguyên tệp tải lên và thông tin JSON trong `dataset/uploads/`, lưu bản nén trong `compressed/uploads/` và đặc trưng trong `features/mfcc/uploads/`. Sao lưu cả ba thư mục để giữ đầy đủ dữ liệu cá nhân. Các thư mục này được Git bỏ qua. Menu ba chấm cho phép tải xuống, đổi tên hoặc xóa bản tải lên. Khi xóa, ứng dụng xóa cả tệp gốc, thông tin, bản nén và đặc trưng tương ứng. 450 bản ghi có sẵn được giữ nguyên.
+- **Tìm tương tự** dùng chuỗi MFCC đầy đủ, loại mã của truy vấn khỏi kho, chuẩn hóa theo các bản còn lại. K là số kết quả. L là số ứng viên được chuyển sang DTW sau khi lọc bằng Euclid hoặc cây k-d. Full-DTW duyệt toàn kho nên có thể mất vài phút. Bấm tên hoặc nút phát của kết quả để nghe ngay tại dòng đó. Kéo trên sóng âm để tua. Bấm Nghe bản gốc để quay lại vị trí đang nghe của truy vấn. Mỗi lần chỉ phát một đoạn. Muốn đổi truy vấn, chọn bản ghi khác trong Thư viện.
 - **Mã hóa** hiển thị số mẫu, sai phân, bảng Huffman, kích thước của hai phương án và tệp có thể tải xuống. Kiểm tra khôi phục trên trang này lấy PCM giải mã làm đầu vào và kiểm tra lại DPCM cùng Huffman.
-- **Đánh giá** đọc các CSV có sẵn trong results. Các số đo không bao gồm tệp người dùng vừa tải lên. Thí nghiệm tìm kiếm hiện có 200 bản ghi trong kho và 10 truy vấn.
 
 ## Đối chiếu giao diện với mẫu B
 
@@ -52,3 +51,13 @@ Chọn tên bản ghi trong Thư viện rồi mở Phân tích. Các biểu đ�
 | So sánh tín hiệu | Một màu xanh chanh | Nhiều đường dữ liệu | Giữ xanh chanh cho PCM16 và thêm chú giải màu cho nguồn |
 | Độ rộng biểu đồ | Bảng rút gọn trên điện thoại | Biểu đồ và 13 hệ số | Xếp dọc dạng sóng, giảm số nhãn trên trục, cho bảng hệ số cuộn ngang |
 | Trục hệ số | Mẫu không có biểu đồ MFCC | Nhãn ban đầu sát mép ô | Căn nhãn theo tâm từng hàng và từng cột |
+
+## Đối chiếu phần nghe thử với mẫu B
+
+| Thay đổi | Mẫu B | Giao diện khi kiểm tra | Điều chỉnh |
+|---|---|---|---|
+| Điều hướng | Bốn mục có Đánh giá | Sau khi thêm Phân tích từng có năm mục | Giữ bốn mục, bỏ Đánh giá theo yêu cầu |
+| Trình phát chính | Một bản ghi đang chọn | Kết quả từng thay thế bản truy vấn | Giữ ảnh bìa, tên, mã và vị trí phát bản gốc |
+| Nút phát | Nút tròn từng dòng | Bấm nút cần phát đúng kết quả | Dùng trình phát nghe thử tách riêng và kiểm tra nút tạm dừng |
+| Sóng âm | Xanh chanh cho bản đang nghe | Nhiều sóng cùng màu sẽ khó phân biệt | Dùng xám cho các dòng khác, xanh chanh cho tiến trình nghe thử |
+| Điện thoại | Rút gọn hàng thư viện | Cần thêm điểm DTW và thanh tua | Xếp điểm cạnh tên, trình phát riêng ở hàng dưới |
