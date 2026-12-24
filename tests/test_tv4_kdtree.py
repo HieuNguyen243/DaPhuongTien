@@ -3,6 +3,7 @@
 import csv
 import math
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -323,12 +324,26 @@ class TestTV4KDTree(unittest.TestCase):
                 self.assertNotIn(f"import {bad}", text, f"Cấm import {bad} trong {py_file.name}")
                 self.assertNotIn(f"from {bad}", text, f"Cấm import {bad} trong {py_file.name}")
 
-        for mod_name in list(sys.modules):
-            for bad in forbidden_prefixes:
-                self.assertFalse(
-                    mod_name == bad or mod_name.startswith(f"{bad}."),
-                    f"Module bị cấm đã được nạp: {mod_name}",
-                )
+        script = (
+            "import sys\n"
+            "import tv4\n"
+            f"forbidden_prefixes = {forbidden_prefixes!r}\n"
+            "loaded = [\n"
+            "    name for name in sys.modules\n"
+            "    if any(name == prefix or name.startswith(prefix + '.') for prefix in forbidden_prefixes)\n"
+            "]\n"
+            "if loaded:\n"
+            "    print(f'Forbidden dependency loaded by importing tv4: {loaded}', file=sys.stderr)\n"
+            "    raise SystemExit(1)\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
