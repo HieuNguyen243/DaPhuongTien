@@ -6,7 +6,7 @@ from .codec import pcm
 from .preprocess import RATE, normalize
 
 
-def read_wav(source, max_seconds=5):
+def read_pcm(source, max_seconds=5):
     if isinstance(source, Path):
         source = str(source)
     with wave.open(source, "rb") as audio:
@@ -27,6 +27,11 @@ def read_wav(source, max_seconds=5):
         samples = [int.from_bytes(raw[i:i + width], "little", signed=True)
                    for i in range(0, len(raw), width)]
 
+    return samples, channels, rate, width, count
+
+
+def read_wav(source, max_seconds=5):
+    samples, channels, rate, width, count = read_pcm(source, max_seconds)
     q = normalize(samples, channels, rate, width * 8)
     info = dict(original_sr=rate, channels=channels, bit_depth=width * 8,
                 duration=count / rate, canonical_sr=RATE, sample_count=len(q),

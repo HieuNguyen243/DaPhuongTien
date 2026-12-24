@@ -1,0 +1,49 @@
+.steps,.frame-controls,figcaption,figcaption span{display:flex;align-items:center}
+.steps{margin:24px 0;gap:10px}
+.steps button{background:#202733;border:1px solid #424958;height:46px;flex:1;color:#d4dce8;font-size:15px}
+.steps strong{font-size:13px;opacity:.8}
+.steps button[aria-pressed=true]{color:#131a0b;background:var(--lime);border-color:var(--lime)}
+.steps button:hover{border-color:var(--lime)}
+.analysis h3{font-size:24px;margin:0}
+.analysis p{font-size:15px;margin:8px 0 18px;max-width:95ch}
+.wave-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+figure{margin:0 0 18px;padding:16px 20px;border:1px solid #3c4551;background:#171c25;border-radius:14px;min-width:0}
+figcaption{gap:14px;flex-wrap:wrap;margin-bottom:14px}
+figcaption b{margin-right:auto;font-size:16px}
+figcaption span{gap:6px;color:var(--muted);font-size:13px}
+figcaption i{height:9px;width:9px;border-radius:50%}
+.analysis canvas{display:block;width:100%;height:190px}
+.analysis canvas.seek{cursor:crosshair}
+.analysis #heat{height:242px}
+.analysis #window{height:140px}
+.analysis .scale{width:96px;height:8px;border-radius:3px;background:linear-gradient(90deg,#101522,#213b57,#1f7c7b,#6fb956,#cdfc43)}
+.analysis .signed{background:linear-gradient(90deg,#57b1ff,#191f2c,#c5fa38)}
+.frame-controls{gap:14px;margin:18px 0;font-variant-numeric:tabular-nums}
+.frame-controls button{height:32px;width:32px;border:1px solid #505867}
+.frame-controls b{color:var(--lime);min-width:126px}
+.frame-controls input{flex:1}
+.frame-controls output{color:#dce2eb}
+.analysis .scroll{margin:0 0 18px}
+.analysis td,.analysis th{font-size:14px}
+@media(min-width:801px) and (max-width:1100px){
+nav{gap:14px}nav button{font-size:14px;gap:5px}.brand{font-size:21px}.upload{padding:0 12px}}
+@media(min-width:801px) and (max-width:920px){nav svg{display:none}}
+@media(max-width:800px){
+.wave-pair{grid-template-columns:100%;gap:0}
+.steps{gap:5px;margin:16px 0}
+.steps button{font-size:12px;gap:3px;height:56px;flex-direction:column;line-height:1.2}
+.analysis p{font-size:14px}
+.analysis h3{font-size:21px}
+figure{padding:12px 10px}
+figcaption{gap:8px 12px}
+figcaption b{font-size:15px}
+figcaption span{font-size:12px}
+.frame-controls{display:grid;grid-template-columns:auto 1fr auto;gap:7px;font-size:13px}
+.frame-controls output{grid-row:1;grid-column:2/4;text-align:right}
+.frame-controls b{grid-row:1;grid-column:1/3;min-width:0}
+.frame-controls input{width:100%}
+.analysis canvas{height:156px}
+.analysis #heat{height:200px}
+.analysis .scroll table{min-width:max-content}
+nav button{font-size:clamp(10px,3vw,13px)}
+}
